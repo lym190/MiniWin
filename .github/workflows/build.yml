@@ -13,121 +13,14 @@ jobs:
         with:
           python-version: '3.10'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Cutout pets
-        run: |
-          pip install --quiet pillow numpy
-          pip install --quiet rembg onnxruntime    true
+      - run: |
+          pip install --quiet pillow numpy rembg onnxruntime
           mkdir -p app/src/main/res/drawable
-          python3 - <<'PY'
-          import os
-          from PIL import Image
-          import numpy as np
-
-          mapping = [
-              ("peach.jpg", "pet1.png"),
-              ("silly.png", "pet2.png"),
-              ("crimson.png", "pet3.png"),
-              ("neon.png", "pet4.png"),
-          ]
-
-          def auto_crop(im):
-              arr = np.array(im.convert("RGB"))
-              mask = arr.max(axis=2) > 28
-              rows = np.where(mask.mean(axis=1) > 0.08)[0]
-              cols = np.where(mask.mean(axis=0) > 0.08)[0]
-              if len(rows) and len(cols):
-                  y1, y2 = rows[0], rows[-1] + 1
-                  x1, x2 = cols[0], cols[-1] + 1
-                  if (y2 - y1) > im.height * 0.35:
-                      im = im.crop((x1, y1, x2, y2))
-              return im
-
-          try:
-              from rembg import remove, new_session
-              try:
-                  sess = new_session("isnet-anime")
-              except Exception:
-                  sess = new_session("u2net")
-              has_rembg = True
-          except Exception:
-              has_rembg = False
-
-          for src, dst in mapping:
-              if not os.path.exists(src):
-                  print("missing", src)
-                  continue
-              im = Image.open(src).convert("RGBA")
-              if src == "neon.png":
-                  w, h = im.size
-                  im = im.crop((0, int(h * 0.28), w, int(h * 0.68)))
-              im = auto_crop(im)
-              if has_rembg:
-                  try:
-                      out = remove(im, session=sess)
-                  except Exception:
-                      out = im
-              else:
-                  out = im
-              bbox = out.getbbox()
-              if bbox:
-                  out = out.crop(bbox)
-              out.thumbnail((512, 512))
-              out.save(f"app/src/main/res/drawable/{dst}")
-              print("saved", dst, out.size)
-          PY
-      - name: Fix Kotlin
-        run: |
-          python3 - <<'PY'
-          import re
-          p1 = "app/src/main/java/com/local/miniwin/PetView.kt"
-          s1 = open(p1).read()
-          m = re.search(r"(    private val tick = object : Runnable  {.*? n     } n)", s1, re.S)
-name
-              blk = m.group(1)
-              s1 = s1.replace(blk, "", 1)
-              s1 = s1.replace("    init {", blk + " n    init {", 1)
-              open(p1, "w").write(s1)
-              print("PetView fixed")
-          p2 = "app/src/main/java/com/local/miniwin/MainActivity.kt"
-          s2 = open(p2).read()
-          i = s2.find("        val startBtn")
-          if i != -1:
-                        m = re.search(r"(    private val tick = object" n".join([
-                  "        val startBtn = Button(this).apply {",
-tail = "            text =  "启动桌宠 "; textSize = 18f",
-          m = re.search(r"(    private val tick = object
-                  "        }",
-                  "        val stopBtn = Button(this).apply { text =  "关闭桌宠 "; textSize = 18f }",
-R
-                  "            if (!Settings.canDrawOverlays(this)) {",
-                  "                pendingStart = true",
-                  "                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse( "package:$packageName ")))",
-                  "            } else {",
-                  "                startPet()",
-                  "                status.text =  "状态：桌宠运行中 "",
-          m = re.search(r"(    private val tick = object : Runnable  unnable  {.*? n     } n)", s1, re.S) : Runnable  {.*? n     } n)", s1, re.S)
-                  "            }",
-                  "        }",
-                  "        stopBtn.setOnClickListener {","        stopBtn.setOnClickListener {",
-                  "            stopService(Intent(this, PetService::class.java))","            stopService(Intent(this, PetService::class.java))",
-                  "            status.text =  "状态：未启动 "","            status.text =  "状态：未启动 "",
-                  "            Toast.makeText(this,  "桌宠已关闭 ", Toast.LENGTH_SHORT).show()","            Toast.makeText(this,  "桌宠已关闭 ", Toast.LENGTH_SHORT).show()",
-                  "        }",
-                  "        ll.addView(title); ll.addView(status); ll.addView(skinTitle)","        ll.addView(title); ll.addView(status); ll.addView(skinTitle)",
-                  "        ll.addView(row1); ll.addView(row2)","        ll.addView(row1); ll.addView(row2)",
-                  "        ll.addView(startBtn); ll.addView(stopBtn)","        ll.addView(startBtn); ll.addView(stopBtn)",
-                  "        setContentView(ll)","        setContentView(ll)",
-                  "    }",
-                  "}"
-              ])
-              open(p2, "w").write(s2[:i] + tail + " n")"w").write(s2[:i] + tail + " n")
-              print("MainActivity fixed")"MainActivity fixed")
-          PY
-      - name: Build APKname        run          namename: Build APKname        run          name
-        run:  :  :  : |
+          python3 fix.py
+      - run: |
           gradle wrapper --gradle-version 8.7
           ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4uses: actions/upload-artifact@v4uses: actions/upload-artifact@v4uses: actions/upload-artifact@v4
-        with:::
-          name: app-debug: app-debug: app-debug: app-debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
           path: app/build/outputs/apk/debug/app-debug.apk
