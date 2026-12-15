@@ -16,7 +16,7 @@ jobs:
       - name: Cutout pets
         run: |
           pip install --quiet pillow numpy
-          pip install --quiet rembg onnxruntime || true
+          pip install --quiet rembg onnxruntime    true
           mkdir -p app/src/main/res/drawable
           python3 - <<'PY'
           import os
@@ -75,11 +75,59 @@ jobs:
               out.save(f"app/src/main/res/drawable/{dst}")
               print("saved", dst, out.size)
           PY
-      - name: Build APK
+      - name: Fix Kotlin
         run: |
+          python3 - <<'PY'
+          import re
+          p1 = "app/src/main/java/com/local/miniwin/PetView.kt"
+          s1 = open(p1).read()
+          m = re.search(r"(    private val tick = object : Runnable  {.*? n     } n)", s1, re.S)
+name
+              blk = m.group(1)
+              s1 = s1.replace(blk, "", 1)
+              s1 = s1.replace("    init {", blk + " n    init {", 1)
+              open(p1, "w").write(s1)
+              print("PetView fixed")
+          p2 = "app/src/main/java/com/local/miniwin/MainActivity.kt"
+          s2 = open(p2).read()
+          i = s2.find("        val startBtn")
+          if i != -1:
+                        m = re.search(r"(    private val tick = object" n".join([
+                  "        val startBtn = Button(this).apply {",
+tail = "            text =  "启动桌宠 "; textSize = 18f",
+          m = re.search(r"(    private val tick = object
+                  "        }",
+                  "        val stopBtn = Button(this).apply { text =  "关闭桌宠 "; textSize = 18f }",
+R
+                  "            if (!Settings.canDrawOverlays(this)) {",
+                  "                pendingStart = true",
+                  "                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse( "package:$packageName ")))",
+                  "            } else {",
+                  "                startPet()",
+                  "                status.text =  "状态：桌宠运行中 "",
+          m = re.search(r"(    private val tick = object : Runnable  unnable  {.*? n     } n)", s1, re.S) : Runnable  {.*? n     } n)", s1, re.S)
+                  "            }",
+                  "        }",
+                  "        stopBtn.setOnClickListener {","        stopBtn.setOnClickListener {",
+                  "            stopService(Intent(this, PetService::class.java))","            stopService(Intent(this, PetService::class.java))",
+                  "            status.text =  "状态：未启动 "","            status.text =  "状态：未启动 "",
+                  "            Toast.makeText(this,  "桌宠已关闭 ", Toast.LENGTH_SHORT).show()","            Toast.makeText(this,  "桌宠已关闭 ", Toast.LENGTH_SHORT).show()",
+                  "        }",
+                  "        ll.addView(title); ll.addView(status); ll.addView(skinTitle)","        ll.addView(title); ll.addView(status); ll.addView(skinTitle)",
+                  "        ll.addView(row1); ll.addView(row2)","        ll.addView(row1); ll.addView(row2)",
+                  "        ll.addView(startBtn); ll.addView(stopBtn)","        ll.addView(startBtn); ll.addView(stopBtn)",
+                  "        setContentView(ll)","        setContentView(ll)",
+                  "    }",
+                  "}"
+              ])
+              open(p2, "w").write(s2[:i] + tail + " n")"w").write(s2[:i] + tail + " n")
+              print("MainActivity fixed")"MainActivity fixed")
+          PY
+      - name: Build APKname        run          namename: Build APKname        run          name
+        run:  :  :  : |
           gradle wrapper --gradle-version 8.7
           ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app-debug
+      - uses: actions/upload-artifact@v4uses: actions/upload-artifact@v4uses: actions/upload-artifact@v4uses: actions/upload-artifact@v4
+        with:::
+          name: app-debug: app-debug: app-debug: app-debug
           path: app/build/outputs/apk/debug/app-debug.apk
