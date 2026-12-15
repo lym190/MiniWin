@@ -9,96 +9,72 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Generate files
+      - name: Cutout pets
         run: |
-          mkdir -p app/src/main/java/com/local/miniwin
-          printf '%s\n' \
-          'plugins {' \
-          '    id("com.android.application") version "8.5.2"' \
-          '    id("org.jetbrains.kotlin.android") version "2.0.20"' \
-          '}' \
-          'android {' \
-          '    namespace = "com.local.miniwin"' \
-          '    compileSdk = 34' \
-          '    defaultConfig {' \
-          '        applicationId = "com.local.miniwin"' \
-          '        minSdk = 26' \
-          '        targetSdk = 34' \
-          '        versionCode = 1' \
-          '        versionName = "1.0"' \
-          '    }' \
-          '    compileOptions {' \
-          '        sourceCompatibility = JavaVersion.VERSION_17' \
-          '        targetCompatibility = JavaVersion.VERSION_17' \
-          '    }' \
-          '    kotlinOptions { jvmTarget = "17" }' \
-          '}' > app/build.gradle.kts
-          printf '%s\n' \
-          '<?xml version="1.0" encoding="utf-8"?>' \
-          '<manifest xmlns:android="http://schemas.android.com/apk/res/android">' \
-          '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>' \
-          '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>' \
-          '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>' \
-          '    <application android:label="小挂件" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">' \
-          '        <activity android:name=".MainActivity" android:exported="true">' \
-          '            <intent-filter>' \
-          '                <action android:name="android.intent.action.MAIN"/>' \
-          '                <category android:name="android.intent.category.LAUNCHER"/>' \
-          '            </intent-filter>' \
-          '        </activity>' \
-          '        <service android:name=".WinService" android:exported="false" android:foregroundServiceType="specialUse">' \
-          '            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="widget"/>' \
-          '        </service>' \
-          '    </application>' \
-          '</manifest>' > app/src/main/AndroidManifest.xml
-          printf '%s\n' \
-          'package com.local.miniwin' \
-          'import android.app.*' \
-          'import android.content.*' \
-          'import android.graphics.*' \
-          'import android.net.Uri' \
-          'import android.os.*' \
-          'import android.provider.Settings' \
-          'import android.view.*' \
-          'import android.widget.TextView' \
-          'class MainActivity : Activity() {' \
-          '  override fun onCreate(b: Bundle?) {' \
-          '    super.onCreate(b)' \
-          '    if (!Settings.canDrawOverlays(this)) startActivityForResult(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),1) else start()' \
-          '  }' \
-          '  override fun onActivityResult(r:Int,c:Int,d:Intent?){ if(Settings.canDrawOverlays(this)) start() else finish() }' \
-          '  private fun start(){ startForegroundService(Intent(this, WinService::class.java)); finish() }' \
-          '}' \
-          'class WinService : Service() {' \
-          '  private lateinit var wm: WindowManager' \
-          '  private var tv: TextView? = null' \
-          '  private var dx=0f' \
-          '  private var dy=0f' \
-          '  override fun onCreate(){' \
-          '    super.onCreate()' \
-          '    val ch="w"' \
-          '    getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(ch,"小挂件",NotificationManager.IMPORTANCE_MIN))' \
-          '    startForeground(1, Notification.Builder(this,ch).setContentTitle("小挂件运行中").setSmallIcon(android.R.drawable.ic_menu_compass).build())' \
-          '    wm=getSystemService(WINDOW_SERVICE) as WindowManager' \
-          '    val size=(96*resources.displayMetrics.density).toInt()' \
-          '    val lp=WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT).apply{ gravity=Gravity.TOP or Gravity.START; x=100; y=400 }' \
-          '    val v=TextView(this).apply{' \
-          '      text="挂件"; textSize=20f; setTextColor(-1); gravity=Gravity.CENTER; setBackgroundColor(0xFF4F8CFF.toInt())' \
-          '      setOnTouchListener{ view,e ->' \
-          '        when(e.action){' \
-          '          MotionEvent.ACTION_DOWN -> { dx=e.rawX-lp.x; dy=e.rawY-lp.y; true }' \
-          '          MotionEvent.ACTION_MOVE -> { lp.x=(e.rawX-dx).toInt(); lp.y=(e.rawY-dy).toInt(); wm.updateViewLayout(view,lp); true }' \
-          '          MotionEvent.ACTION_UP -> { text="Hi"; true }' \
-          '          else -> false' \
-          '        }' \
-          '      }' \
-          '    }' \
-          '    tv=v; wm.addView(v,lp)' \
-          '  }' \
-          '  override fun onDestroy(){ tv?.let{ runCatching{ wm.removeView(it) } }; super.onDestroy() }' \
-          '  override fun onBind(i:Intent?): IBinder? = null' \
-          '}' > app/src/main/java/com/local/miniwin/MainActivity.kt
+          pip install --quiet pillow numpy
+          pip install --quiet rembg onnxruntime || true
+          mkdir -p app/src/main/res/drawable
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          import numpy as np
+
+          mapping = [
+              ("peach.jpg", "pet1.png"),
+              ("silly.png", "pet2.png"),
+              ("crimson.png", "pet3.png"),
+              ("neon.png", "pet4.png"),
+          ]
+
+          def auto_crop(im):
+              arr = np.array(im.convert("RGB"))
+              mask = arr.max(axis=2) > 28
+              rows = np.where(mask.mean(axis=1) > 0.08)[0]
+              cols = np.where(mask.mean(axis=0) > 0.08)[0]
+              if len(rows) and len(cols):
+                  y1, y2 = rows[0], rows[-1] + 1
+                  x1, x2 = cols[0], cols[-1] + 1
+                  if (y2 - y1) > im.height * 0.35:
+                      im = im.crop((x1, y1, x2, y2))
+              return im
+
+          try:
+              from rembg import remove, new_session
+              try:
+                  sess = new_session("isnet-anime")
+              except Exception:
+                  sess = new_session("u2net")
+              has_rembg = True
+          except Exception:
+              has_rembg = False
+
+          for src, dst in mapping:
+              if not os.path.exists(src):
+                  print("missing", src)
+                  continue
+              im = Image.open(src).convert("RGBA")
+              if src == "neon.png":
+                  w, h = im.size
+                  im = im.crop((0, int(h * 0.28), w, int(h * 0.68)))
+              im = auto_crop(im)
+              if has_rembg:
+                  try:
+                      out = remove(im, session=sess)
+                  except Exception:
+                      out = im
+              else:
+                  out = im
+              bbox = out.getbbox()
+              if bbox:
+                  out = out.crop(bbox)
+              out.thumbnail((512, 512))
+              out.save(f"app/src/main/res/drawable/{dst}")
+              print("saved", dst, out.size)
+          PY
       - name: Build APK
         run: |
           gradle wrapper --gradle-version 8.7
